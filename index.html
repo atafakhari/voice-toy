@@ -87,7 +87,7 @@ const vs=document.getElementById('voices');
 vs.innerHTML=V.map(v=>`<button class="v" data-id="${v.id}" style="--c:${v.c}" disabled>${v.s}<b>${v.n}</b></button>`).join('');
 
 const hint=document.getElementById('hint'),rec=document.getElementById('rec'),ring=document.getElementById('ring'),timer=document.getElementById('timer'),fb=document.getElementById('fallback');
-let ctx=null,buf=null,revBuf=null,mr=null,stream=null,chunks=[],src=[],t0=0,tick=null,raf=null,an=null;
+let cur=0,ctx=null,buf=null,revBuf=null,mr=null,stream=null,chunks=[],src=[],t0=0,tick=null,raf=null,an=null;
 const AC=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
 const MAX=10;
 
@@ -150,10 +150,10 @@ function play(id){
     s.connect(out);
   }else s.connect(out);
   s.start();src.push(s);
+  const my=++cur;
   const btn=vs.querySelector(`[data-id="${id}"]`);btn.classList.add('play');
   const dur=buf.duration/s.playbackRate.value+tail;
-  setTimeout(()=>{if(src.includes(s)){if(tail)stopAll();else btn.classList.remove('play');}},dur*1000+50);
-  s.onended=()=>{if(!tail){btn.classList.remove('play');src.filter(n=>n!==s).forEach(n=>{try{n.stop()}catch(e){}});}};
+  setTimeout(()=>{if(my===cur)stopAll();},dur*1000+80);
 }
 
 rec.addEventListener('click',()=>{if(mr&&mr.state==='recording')stop();else if(!navigator.mediaDevices||!window.MediaRecorder)showFallback();else start();});
