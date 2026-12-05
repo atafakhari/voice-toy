@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صدای من</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, big, toddler-safe, parent operates
+   IDEA: a toy tape recorder with a big red button
+   PICTURE: the giant record button with live sound rings
+   COLOUR and TYPE: sunny yellow ground, tomato red button, each voice its own colour; Vazirmatn
+   LAYOUT: one column, button on top, voice cards below */
+:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#2a2350);--ink:light-dark(#2b1d0e,#fff6d8);--card:light-dark(#fff8e1,#3a3170);--red:#ff4d3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Vazirmatn,Tahoma,sans-serif;overflow-x:clip;user-select:none}
+button,label{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:720px;margin:auto;padding:24px 16px 8px;text-align:center}
+h1{font-size:clamp(32px,8vw,48px);font-weight:900;line-height:1.05;margin:0 0 4px}
+.hint{margin:0;font-size:17px;opacity:.8;min-height:1.6em}
+.stage{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:20px auto 8px}
+.ring{position:absolute;inset:0;border-radius:50%;background:var(--red);opacity:.22;transform:scale(1);transition:transform .08s}
+#rec{position:absolute;inset:12%;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff8a6e,var(--red) 55%,#c42619);box-shadow:0 12px 0 #a81d12,0 20px 30px rgba(0,0,0,.25);cursor:pointer;display:grid;place-items:center;transition:transform .1s,box-shadow .1s}
+#rec:active{transform:translateY(8px);box-shadow:0 4px 0 #a81d12,0 8px 14px rgba(0,0,0,.25)}
+#rec:focus-visible{outline:5px solid var(--ink);outline-offset:6px}
+#rec svg{width:42%;height:42%}
+#rec.on .mic{display:none}#rec:not(.on) .stop{display:none}
+.timer{font-size:22px;font-weight:700;height:34px}
+#fallback{display:none;margin:10px auto 0;max-width:360px}
+#fallback label{display:block;background:var(--card);border-radius:22px;padding:14px 18px;font-weight:700;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.15)}
+#fallback input{position:absolute;opacity:0;width:1px;height:1px}
+#fallback p{font-size:14px;opacity:.8;margin:8px 0 0}
+</style>
+<section class="top">
+  <h1>صدای من</h1>
+  <p class="hint" id="hint">دکمه قرمز رو بزن و حرف بزن!</p>
+  <div class="stage">
+    <div class="ring" id="ring"></div>
+    <button id="rec" aria-label="ضبط">
+      <svg class="mic" viewBox="0 0 24 24" fill="#fff"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/><rect x="11" y="18" width="2" height="4"/></svg>
+      <svg class="stop" viewBox="0 0 24 24" fill="#fff"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+    </button>
+  </div>
+  <div class="timer" id="timer"></div>
+  <div id="fallback">
+    <label>ضبط با گوشی یا انتخاب فایل صدا<input type="file" id="file" accept="audio/*" capture></label>
+    <p>اینجا میکروفون مستقیم در دسترس نیست. با این دکمه صدا رو ضبط کن یا از فایل‌ها انتخاب کن.</p>
+  </div>
+</section>
+
+<style>
+.voices{max-width:760px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.v{border:0;border-radius:28px;padding:14px 8px 12px;background:var(--c);color:#2b1d0e;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 7px 0 rgba(0,0,0,.18);transition:transform .1s,box-shadow .1s,opacity .2s;min-height:150px}
+.v:active,.v.play{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.v.play svg{animation:bob .35s ease-in-out infinite alternate}
+.v:disabled{opacity:.4;cursor:default}
+.v:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
+.v svg{width:84px;height:84px}
+.v b{font-size:20px}
+@keyframes bob{to{transform:translateY(-6px) rotate(4deg)}}
+.foot{text-align:center;font-size:14px;opacity:.7;padding:0 16px 28px}
+</style>
+<section class="voices" id="voices"></section>
+<p class="foot">صدا فقط روی همین دستگاه می‌مونه و جایی فرستاده نمی‌شه.</p>
+
+<script>
+{
+const face=(ears,eyes,mouth,extra='')=>`<svg viewBox="0 0 100 100">${ears}<circle cx="50" cy="55" r="34" fill="#fff" stroke="#2b1d0e" stroke-width="4"/>${eyes}${mouth}${extra}</svg>`;
+const E='<circle cx="38" cy="50" r="5" fill="#2b1d0e"/><circle cx="62" cy="50" r="5" fill="#2b1d0e"/>';
+const V=[
+ {id:'normal',n:'صدای خودم',c:'#9be38b',s:face('',E,'<path d="M36 66q14 12 28 0" stroke="#2b1d0e" stroke-width="4" fill="none" stroke-linecap="round"/>')},
+ {id:'mouse',n:'موشی',c:'#ffb3c7',s:face('<circle cx="22" cy="26" r="16" fill="#ff8fb0" stroke="#2b1d0e" stroke-width="4"/><circle cx="78" cy="26" r="16" fill="#ff8fb0" stroke="#2b1d0e" stroke-width="4"/>',E,'<circle cx="50" cy="62" r="5" fill="#ff5c8a"/><path d="M44 70q6 5 12 0" stroke="#2b1d0e" stroke-width="3" fill="none"/>')},
+ {id:'bear',n:'خرسی',c:'#d9a066',s:face('<circle cx="24" cy="28" r="12" fill="#b5763a" stroke="#2b1d0e" stroke-width="4"/><circle cx="76" cy="28" r="12" fill="#b5763a" stroke="#2b1d0e" stroke-width="4"/>',E,'<ellipse cx="50" cy="68" rx="13" ry="10" fill="#e8c49a"/><circle cx="50" cy="64" r="4" fill="#2b1d0e"/>')},
+ {id:'robot',n:'رباتی',c:'#9fd3ff',s:'<svg viewBox="0 0 100 100"><line x1="50" y1="8" x2="50" y2="22" stroke="#2b1d0e" stroke-width="4"/><circle cx="50" cy="8" r="5" fill="#ff4d3d"/><rect x="18" y="22" width="64" height="62" rx="12" fill="#fff" stroke="#2b1d0e" stroke-width="4"/><rect x="30" y="40" width="12" height="12" fill="#2b1d0e"/><rect x="58" y="40" width="12" height="12" fill="#2b1d0e"/><path d="M32 68h36" stroke="#2b1d0e" stroke-width="4" stroke-dasharray="5 4"/></svg>'},
+ {id:'echo',n:'تو غار',c:'#c7b6ff',s:face('',E,'<ellipse cx="50" cy="68" rx="8" ry="10" fill="#2b1d0e"/>','<path d="M88 40q8 15 0 30M94 34q12 21 0 42" stroke="#2b1d0e" stroke-width="3" fill="none"/>')},
+ {id:'rev',n:'برعکس',c:'#ffd27a',s:'<svg viewBox="0 0 100 100"><g transform="rotate(180 50 55)"><circle cx="50" cy="55" r="34" fill="#fff" stroke="#2b1d0e" stroke-width="4"/>'+E+'<path d="M36 66q14 12 28 0" stroke="#2b1d0e" stroke-width="4" fill="none" stroke-linecap="round"/></g></svg>'},
+ {id:'giant',n:'غول',c:'#7fd6b0',s:face('<path d="M26 30l-6-20 16 12M74 30l6-20-16 12" fill="#5bb88f" stroke="#2b1d0e" stroke-width="4" stroke-linejoin="round"/>','<circle cx="38" cy="50" r="7" fill="#2b1d0e"/><circle cx="62" cy="50" r="7" fill="#2b1d0e"/>','<path d="M34 66h32" stroke="#2b1d0e" stroke-width="5" stroke-linecap="round"/><path d="M40 66v6M60 66v6" stroke="#2b1d0e" stroke-width="4"/>')},
+ {id:'wobble',n:'لرزون',c:'#ffa36b',s:face('','<circle cx="38" cy="50" r="5" fill="#2b1d0e"/><circle cx="62" cy="50" r="5" fill="#2b1d0e"/>','<path d="M32 68q6-6 12 0t12 0t12 0" stroke="#2b1d0e" stroke-width="4" fill="none" stroke-linecap="round"/>')}
+];
+const vs=document.getElementById('voices');
+vs.innerHTML=V.map(v=>`<button class="v" data-id="${v.id}" style="--c:${v.c}" disabled>${v.s}<b>${v.n}</b></button>`).join('');
+
+const hint=document.getElementById('hint'),rec=document.getElementById('rec'),ring=document.getElementById('ring'),timer=document.getElementById('timer'),fb=document.getElementById('fallback');
+let ctx=null,buf=null,revBuf=null,mr=null,stream=null,chunks=[],src=[],t0=0,tick=null,raf=null,an=null;
+const AC=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+const MAX=10;
+
+function showFallback(){fb.style.display='block';hint.textContent='صدا رو با دکمه پایین ضبط کن';}
+
+async function start(){
+  try{
+    AC().resume();
+    stream=await Promise.race([navigator.mediaDevices.getUserMedia({audio:true}),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),2500))]);
+  }catch(e){showFallback();return;}
+  chunks=[];
+  const types=['audio/webm;codecs=opus','audio/mp4','audio/webm',''];
+  const type=types.find(t=>!t||(window.MediaRecorder&&MediaRecorder.isTypeSupported(t)));
+  mr=new MediaRecorder(stream,type?{mimeType:type}:{});
+  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());await load(new Blob(chunks,{type:mr.mimeType}));};
+  mr.start();
+  rec.classList.add('on');rec.setAttribute('aria-label','توقف');hint.textContent='دارم گوش می‌دم...';
+  const s=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=512;s.connect(an);
+  const d=new Uint8Array(an.fftSize);
+  const loop=()=>{an.getByteTimeDomainData(d);let m=0;for(const x of d)m=Math.max(m,Math.abs(x-128));ring.style.transform=`scale(${1+m/128*0.6})`;raf=requestAnimationFrame(loop);};loop();
+  t0=Date.now();
+  tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);timer.textContent=(MAX-s)+'';if(s>=MAX)stop();},200);
+}
+function stop(){
+  if(mr&&mr.state==='recording')mr.stop();
+  clearInterval(tick);cancelAnimationFrame(raf);ring.style.transform='scale(1)';timer.textContent='';
+  rec.classList.remove('on');rec.setAttribute('aria-label','ضبط');
+}
+async function load(blob){
+  try{
+    const ab=await blob.arrayBuffer();
+    buf=await new Promise((ok,no)=>AC().decodeAudioData(ab,ok,no));
+    revBuf=ctx.createBuffer(buf.numberOfChannels,buf.length,buf.sampleRate);
+    for(let c=0;c<buf.numberOfChannels;c++){revBuf.getChannelData(c).set(buf.getChannelData(c).slice().reverse());}
+    vs.querySelectorAll('.v').forEach(b=>b.disabled=false);
+    hint.textContent='حالا یکی از صداها رو بزن!';
+    play('normal');
+  }catch(e){hint.textContent='این صدا باز نشد، دوباره امتحان کن';}
+}
+function stopAll(){src.forEach(n=>{try{n.stop()}catch(e){}});src=[];vs.querySelectorAll('.play').forEach(b=>b.classList.remove('play'));}
+function play(id){
+  if(!buf)return;
+  const c=AC();c.resume();stopAll();
+  const s=c.createBufferSource();s.buffer=id==='rev'?revBuf:buf;
+  const out=c.createGain();out.gain.value=1;out.connect(c.destination);
+  let tail=0;
+  if(id==='mouse')s.playbackRate.value=1.75;
+  if(id==='bear')s.playbackRate.value=0.72;
+  if(id==='giant'){s.playbackRate.value=0.55;}
+  if(id==='robot'){
+    const g=c.createGain();g.gain.value=0;const o=c.createOscillator();o.type='square';o.frequency.value=55;o.connect(g.gain);o.start();src.push(o);
+    s.connect(g);g.connect(out);out.gain.value=1.4;
+  }else if(id==='echo'){
+    const d=c.createDelay(2);d.delayTime.value=0.28;const fbk=c.createGain();fbk.gain.value=0.5;
+    s.connect(out);s.connect(d);d.connect(fbk);fbk.connect(d);d.connect(out);tail=2.5;
+  }else if(id==='wobble'){
+    const o=c.createOscillator();o.frequency.value=6;const og=c.createGain();og.gain.value=0.12;o.connect(og);og.connect(s.playbackRate);o.start();src.push(o);
+    const t=c.createOscillator();t.frequency.value=8;const tg=c.createGain();tg.gain.value=0.4;t.connect(tg);tg.connect(out.gain);t.start();src.push(t);
+    s.connect(out);
+  }else s.connect(out);
+  s.start();src.push(s);
+  const btn=vs.querySelector(`[data-id="${id}"]`);btn.classList.add('play');
+  const dur=buf.duration/s.playbackRate.value+tail;
+  setTimeout(()=>{if(src.includes(s)){if(tail)stopAll();else btn.classList.remove('play');}},dur*1000+50);
+  s.onended=()=>{if(!tail){btn.classList.remove('play');src.filter(n=>n!==s).forEach(n=>{try{n.stop()}catch(e){}});}};
+}
+
+rec.addEventListener('click',()=>{if(mr&&mr.state==='recording')stop();else if(!navigator.mediaDevices||!window.MediaRecorder)showFallback();else start();});
+vs.addEventListener('click',e=>{const b=e.target.closest('.v');if(b&&!b.disabled)play(b.dataset.id);});
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(f){AC();load(f);}e.target.value='';});
+}
+</script>
+</body>
+</html>
